@@ -40,7 +40,11 @@ const environmentSchema = z.object({
   ADMIN_REFRESH_SECRET: z.string().min(1).default('ADMIN_REFRESH_SECRET'),
   ADMIN_REFRESH_TOKEN_EXPIRE_IN: z.string().min(1).default('7d'),
 
-  DATABASE_URL: z.string().optional(),
+  DATABASE_URL: z
+    .string()
+    .min(1)
+    .default('postgresql://postgres:postgres@127.0.0.1:5432/nestjs_prisma_boilerplate'),
+  DATABASE_POOL_URL: z.string().optional(),
 
   CACHE_MODE: z.enum(CacheMode).default(CacheMode.Redis),
   CACHE_TTL: z.coerce.number().int().nonnegative().default(3600000),
@@ -51,7 +55,6 @@ const environmentSchema = z.object({
   LOGGER_TYPE: z.enum(LoggerType).default(LoggerType.Winston),
   LOGGER_MAX_FILES: z.string().min(1).default('30d'),
   LOGGER_LEVEL: z.string().min(1).default('warn'),
-  LOGGER_DATABASE_URL: z.string().optional(),
   LOGGER_POD_NAME: z.string().optional(),
   LOGGER_POD_NAMESPACE: z.string().optional(),
   LOGGER_NODE_NAME: z.string().optional(),

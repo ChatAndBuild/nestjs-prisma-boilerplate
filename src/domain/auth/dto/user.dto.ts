@@ -5,7 +5,7 @@ import { GENDER } from '../gender.enum.js';
 
 export class UserDto {
   @IsUUID()
-  @ApiProperty({ description: 'ID', default: '66e1c5a0809bae0741157574' })
+  @ApiProperty({ description: 'ID', default: '0195b6e8-0000-7000-8000-000000000001' })
   id!: string;
 
   @IsEmail()

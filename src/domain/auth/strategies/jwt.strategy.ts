@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
-import { type User } from '@prisma/client';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 
 import { type Configuration, configuration } from '@/config/configuration.js';
+import { type User } from '@/generated/prisma/client.js';
 
 import { AuthService, type AuthenticatedUser } from '../auth.service.js';
 

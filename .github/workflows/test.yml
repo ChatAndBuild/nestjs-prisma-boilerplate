@@ -28,7 +28,7 @@ env:
   ADMIN_TOKEN_EXPIRE_IN: '15m'
   ADMIN_REFRESH_TOKEN_EXPIRE_IN: '7d'
 
-  DATABASE_URL: 'mongodb://127.0.0.1:27017/nestjs-prisma-boilerplate'
+  DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:5432/nestjs_prisma_boilerplate'
 
   CACHE_MODE: 'redis'
   CACHE_TTL: '3600000'
@@ -39,7 +39,6 @@ env:
   LOGGER_TYPE: 'winston'
   LOGGER_MAX_FILES: '30d'
   LOGGER_LEVEL: 'warn'
-  LOGGER_DATABASE_URL: 'mongodb://127.0.0.1:27017/nestjs-prisma-boilerplate'
 
   SWAGGER_TITLE: 'NestJS Prisma Boilerplate'
   SWAGGER_DESCRIPTION: 'NestJS Prisma Boilerplate'
@@ -174,12 +173,16 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
-      mongodb:
-        image: mongo:7
+      postgres:
+        image: postgres:18-alpine
         ports:
-          - 27017:27017
+          - 5432:5432
+        env:
+          POSTGRES_DB: nestjs_prisma_boilerplate
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
         options: >-
-          --health-cmd "mongosh --eval 'db.runCommand({ ping: 1 })'"
+          --health-cmd "pg_isready -U postgres -d nestjs_prisma_boilerplate"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
@@ -214,6 +217,11 @@ jobs:
       - name: Run prisma:generate
         run: yarn prisma:generate
 
+      - name: Apply database migrations
+        run: |
+          yarn prisma:migrate:deploy
+          yarn prisma:migrate:status
+
       - name: Run lint
         run: yarn lint:check
 
@@ -242,6 +250,16 @@ jobs:
       - name: Build production runtime image
         run: docker build --tag nestjs-prisma-runtime-test --file deployment/Dockerfile .
 
+      - name: Verify migration image
+        run: |
+          docker build --target migration --tag nestjs-prisma-migration-test --file deployment/Dockerfile .
+          docker run --rm --entrypoint /bin/sh nestjs-prisma-migration-test -ec '
+            test -x node_modules/.bin/prisma
+            test -f prisma.config.ts
+            test -d prisma/migrations
+            test -f src/generated/prisma/client.ts
+          '
+
       - name: Verify production image contents
         run: |
           test "$(docker image inspect --format '{{.Config.User}}' nestjs-prisma-runtime-test)" = node
@@ -250,7 +268,6 @@ jobs:
             test -f /app/build/api/main.js
             test -f /app/build/worker/main.js
             test -f /app/public/index.html
-            test -d /app/node_modules/.prisma
             test ! -d /app/src
             test ! -d /app/prisma
             test ! -e /app/node_modules/.bin/tsc

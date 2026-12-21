@@ -1,10 +1,10 @@
 import { InjectQueue } from '@nestjs/bullmq';
 import { Body, Controller, HttpCode, HttpStatus, Logger, Post, UseGuards } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { type User as PrismaUser } from '@prisma/client';
 import { Queue } from 'bullmq';
 
 import { ApiMyResponse } from '@/api/decorators/api-response.decorator.js';
+import { type User as PrismaUser } from '@/generated/prisma/client.js';
 import { QUEUE } from '@/queue/queue.constants.js';
 
 import { AUTH_JOB } from './auth.jobs.js';

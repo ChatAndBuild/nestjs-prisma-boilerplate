@@ -1,7 +1,6 @@
 import chalk from 'chalk';
 import { WinstonModule } from 'nest-winston';
 import { format, transports } from 'winston';
-import { MongoDB } from 'winston-mongodb';
 import type * as Transport from 'winston-transport';
 
 import { AppEnvironment } from '@/config/environment.js';
@@ -27,8 +26,7 @@ export type WinstonLoggerOptions = {
   datePattern: string;
   defaultContext: string;
   logLevel?: string;
-  dbUrl?: string;
-  dbCollectionSuffix?: string;
+  logFileSuffix?: string;
   appEnv?: AppEnvironment | string;
   runtime?: string;
   podName?: string;
@@ -42,13 +40,12 @@ export function getWinstonLogger(options: WinstonLoggerOptions) {
     datePattern,
     defaultContext,
     logLevel,
-    dbUrl,
-    dbCollectionSuffix = 'app',
+    logFileSuffix = 'app',
     ...metadata
   } = options;
   const transportsArr: Transport[] = [
     new transports.DailyRotateFile({
-      filename: `logs/%DATE%-${dbCollectionSuffix}-error.log`,
+      filename: `logs/%DATE%-${logFileSuffix}-error.log`,
       level: 'error',
       format: format.combine(format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }), format.json()),
       datePattern,
@@ -57,7 +54,7 @@ export function getWinstonLogger(options: WinstonLoggerOptions) {
     }),
     new transports.DailyRotateFile({
       level: logLevel,
-      filename: `logs/%DATE%-${dbCollectionSuffix}-combined.log`,
+      filename: `logs/%DATE%-${logFileSuffix}-combined.log`,
       format: format.combine(format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }), format.json()),
       datePattern,
       zippedArchive: false,
@@ -67,23 +64,6 @@ export function getWinstonLogger(options: WinstonLoggerOptions) {
       format: createConsoleFormat(defaultContext, metadata),
     }),
   ];
-
-  if (dbUrl?.length) {
-    transportsArr.push(
-      new MongoDB({
-        level: logLevel,
-        db: dbUrl,
-        collection: `logs_combined_${dbCollectionSuffix}`,
-        format: format.combine(format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }), format.json()),
-      }),
-      new MongoDB({
-        level: 'error',
-        db: dbUrl,
-        collection: `logs_error_${dbCollectionSuffix}`,
-        format: format.combine(format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }), format.json()),
-      }),
-    );
-  }
 
   return WinstonModule.createLogger({
     transports: transportsArr,

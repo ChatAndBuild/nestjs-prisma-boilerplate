@@ -6,9 +6,9 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 
 import { type Configuration } from '@/config/configuration.js';
+import { Prisma } from '@/generated/prisma/client.js';
 import { LOGGER_CONTEXT } from '@/logging/logger.constants.js';
 import { getLogUserId, sanitizeLogUrl } from '@/logging/request-log-context.js';
 

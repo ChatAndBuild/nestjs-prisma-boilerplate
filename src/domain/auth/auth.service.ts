@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { Prisma, type User } from '@prisma/client';
 
 import { PrismaService } from '@/data-access/prisma.service.js';
+import { Prisma, type User } from '@/generated/prisma/client.js';
 
 import { hashPassword, verifyPassword } from './password.helper.js';
 

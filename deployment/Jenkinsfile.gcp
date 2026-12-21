@@ -61,7 +61,7 @@ pipeline {
                   src prisma 'prisma*.config.ts' public scripts \\
                   package.json yarn.lock nest-cli.json 'rspack*.js' 'tsconfig*.json' \\
                   .dockerignore deployment/Dockerfile deployment/Jenkinsfile.gcp \\
-                  deployment/deployment.yaml deployment/cronjob.yaml
+                  deployment/deployment.yaml deployment/migration-job.yaml deployment/cronjob.yaml
               ''',
               returnStatus: true
             )
@@ -98,7 +98,7 @@ pipeline {
       }
     }
 
-    stage('Build & Push Image to Artifact Registry') {
+    stage('Build & Push Images to Artifact Registry') {
       when { expression { env.DEPLOY_APPLICATION == 'true' } }
       steps {
         sh '''
@@ -106,12 +106,34 @@ pipeline {
           unset GOOGLE_APPLICATION_CREDENTIALS
           repository="$ARTIFACT_REGISTRY/$GCP_PROJECT/$ARTIFACT_REGISTRY_REPO/$IMAGE_REPO"
           docker build --platform=linux/amd64 -t "$repository:$SHORTHASH" -f deployment/Dockerfile .
+          docker build --platform=linux/amd64 --target migration -t "$repository:migrate-$SHORTHASH" -f deployment/Dockerfile .
           gcloud auth configure-docker "$ARTIFACT_REGISTRY" --quiet
           docker push "$repository:$SHORTHASH"
+          docker push "$repository:migrate-$SHORTHASH"
         '''
         script {
           env.PUSHED_IMAGE = "${env.ARTIFACT_REGISTRY}/${env.GCP_PROJECT}/${env.ARTIFACT_REGISTRY_REPO}/${env.IMAGE_REPO}:${env.SHORTHASH}"
         }
+      }
+    }
+
+    stage('Apply Prisma Migrations') {
+      when { expression { env.DEPLOY_APPLICATION == 'true' } }
+      steps {
+        sh '''
+          set -eu
+          unset GOOGLE_APPLICATION_CREDENTIALS
+          manifest=$(mktemp)
+          trap 'rm -f "$manifest"' EXIT
+          sed -e "s|{{BASE_REPOSITORY}}|$ARTIFACT_REGISTRY/$GCP_PROJECT/$ARTIFACT_REGISTRY_REPO|g" -e "s|{{SHORTHASH}}|$SHORTHASH|g" deployment/migration-job.yaml > "$manifest"
+          job=$(kubectl -n default create -f "$manifest" -o name)
+          if ! kubectl -n default wait --for=condition=complete "$job" --timeout=11m; then
+            echo "Database migrations did not complete: $job" >&2
+            kubectl -n default describe "$job" || true
+            kubectl -n default logs "$job" --all-containers=true || true
+            exit 1
+          fi
+        '''
       }
     }
 
@@ -153,7 +175,7 @@ pipeline {
           def color
           if (succeeded) {
             statusTitle = "✅ ${env.IMAGE_REPO} — ${prettyAppEnv} deployed"
-            statusSummary = 'API and worker rollouts were verified on GKE.'
+            statusSummary = 'Prisma migrations completed and API/worker rollouts were verified on GKE.'
             color = 'good'
           } else if (skipped) {
             statusTitle = "⏭️ ${env.IMAGE_REPO} — ${prettyAppEnv} deployment skipped"

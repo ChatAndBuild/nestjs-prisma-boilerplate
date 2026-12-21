@@ -21,15 +21,13 @@ async function bootstrap() {
     const maxFiles = logging.maxFiles;
     const datePattern = 'YYYY-MM-DD';
     const logLevel = logging.level;
-    const dbUrl = logging.databaseUrl;
     const appEnv = app.environment;
     const loggerOptions: WinstonLoggerOptions = {
       maxFiles,
       datePattern,
       defaultContext: 'Worker',
       logLevel,
-      dbUrl,
-      dbCollectionSuffix: 'worker',
+      logFileSuffix: 'worker',
       appEnv,
       runtime: 'worker',
       podName: logging.podName,
