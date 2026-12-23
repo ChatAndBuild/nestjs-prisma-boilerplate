@@ -1,6 +1,7 @@
 import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 
 import { type Configuration, configuration } from '@/config/configuration.js';
+import { DATABASE_SCHEMA } from '@/config/database-schema.js';
 import { PrismaClient } from '@/generated/prisma/client.js';
 
 import { createPrismaPgAdapter } from './prisma-pg-adapter.js';
@@ -13,6 +14,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     super({
       adapter: createPrismaPgAdapter({
         databaseUrl,
+        schema: DATABASE_SCHEMA.app,
         transactionPool: Boolean(poolUrl),
       }),
       transactionOptions: {

@@ -53,9 +53,10 @@ export function createPrismaPgAdapter({
     }
     url.searchParams.delete('options');
   } else if (resolvedSchema) {
+    const searchPath = resolvedSchema === 'public' ? 'public' : `${resolvedSchema},public`;
     url.searchParams.set(
       'options',
-      [existingOptions, `-c search_path=${resolvedSchema},public`].filter(Boolean).join(' '),
+      [existingOptions, `-c search_path=${searchPath}`].filter(Boolean).join(' '),
     );
   }
 

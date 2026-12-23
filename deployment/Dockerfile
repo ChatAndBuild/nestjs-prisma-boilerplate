@@ -4,6 +4,7 @@ WORKDIR /app
 
 COPY ["package.json", "yarn.lock", "prisma.config.ts", "./"]
 COPY prisma ./prisma
+COPY src/config/database-schema.ts ./src/config/database-schema.ts
 RUN yarn install --frozen-lockfile --ignore-scripts
 RUN yarn prisma:generate
 

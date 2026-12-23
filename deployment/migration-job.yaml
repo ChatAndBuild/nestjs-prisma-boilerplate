@@ -2,6 +2,7 @@ apiVersion: batch/v1
 kind: Job
 metadata:
   generateName: nest-migrate-
+  namespace: default
   labels:
     app: nest-migrate
 spec:
