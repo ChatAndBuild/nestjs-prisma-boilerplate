@@ -1,0 +1,30 @@
+import { type Request } from 'express';
+
+import { type User } from '@/generated/prisma/client.js';
+
+export type AuthenticatedUser = Omit<User, 'password'>;
+
+export type SessionRecord = {
+  id: string;
+  userId: string;
+  email: string;
+  authenticatedAt: number;
+  lastTouchedAt: number;
+  maxExpiresAt: number;
+};
+
+export type ResolvedSession = {
+  session: SessionRecord;
+  csrfToken: string;
+  rawToken: string;
+};
+
+export type RequestAuthSession = {
+  id: string;
+  csrfToken: string;
+  rawToken: string;
+};
+
+export type CookieSessionRequest = Request & {
+  authSession?: RequestAuthSession;
+};

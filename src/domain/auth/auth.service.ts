@@ -4,9 +4,8 @@ import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '@/data-access/prisma.service.js';
 import { Prisma, type User } from '@/generated/prisma/client.js';
 
+import { type AuthenticatedUser } from './auth.types.js';
 import { hashPassword, verifyPassword } from './password.helper.js';
-
-export type AuthenticatedUser = Omit<User, 'password'>;
 
 @Injectable()
 export class AuthService {
