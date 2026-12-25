@@ -1,0 +1,13 @@
+model EncryptionKey {
+  id              String   @id @default(uuid()) @db.Uuid
+  scopeId         String   @map("scope_id")
+  version         Int
+  wrappedKey      Bytes    @map("wrapped_key")
+  wrappingKeyName String   @map("wrapping_key_name")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@unique([scopeId, version])
+  @@index([wrappingKeyName])
+  @@map("encryption_keys")
+}

@@ -260,6 +260,7 @@ jobs:
             test -f src/config/database-schema.ts
             test -d prisma/migrations
             test -f src/generated/prisma/client.ts
+            test -f src/generated/prisma/encrypted-fields.registry.ts
           '
 
       - name: Verify production image contents

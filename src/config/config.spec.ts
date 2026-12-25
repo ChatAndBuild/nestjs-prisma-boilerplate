@@ -4,7 +4,8 @@ import { parseAllowedCors } from './app.config.js';
 import { AuthMode } from './auth-mode.js';
 import { createAuthConfig } from './auth.config.js';
 import { DATABASE_SCHEMA } from './database-schema.js';
-import { AppEnvironment, parseEnvironment } from './environment.js';
+import { AppEnvironment, KmsProvider, parseEnvironment } from './environment.js';
+import { createKmsConfig } from './kms.config.js';
 
 describe('config helpers', () => {
   it('normalizes trailing slashes and whitespace in ALLOWED_CORS', () => {
@@ -37,5 +38,91 @@ describe('config helpers', () => {
     );
     expect(valid.session.cookieName).toBe('__Host-app_session');
     expect(valid.session.secureCookie).toBe(true);
+  });
+
+  it('rejects local KMS provider and default BLIND_INDEX_KEY in production', () => {
+    const base = { ...parseEnvironment(), APP_ENV: AppEnvironment.Production };
+
+    expect(() => createKmsConfig({ ...base, KMS_PROVIDER: KmsProvider.Local })).toThrow(
+      /KMS_PROVIDER=local/,
+    );
+    expect(() => createKmsConfig({ ...base, KMS_PROVIDER: KmsProvider.Gcp })).toThrow(
+      /BLIND_INDEX_KEY/,
+    );
+
+    const valid = createKmsConfig({
+      ...base,
+      KMS_PROVIDER: KmsProvider.Gcp,
+      KMS_GCP_KEY_NAME: 'projects/p/locations/l/keyRings/r/cryptoKeys/k',
+      BLIND_INDEX_KEY: 'strong-prod-blind-index-key',
+    });
+    expect(valid.provider).toBe(KmsProvider.Gcp);
+  });
+
+  it('rejects dev default env values in non-dev (stg/prd) runtimes via parseEnvironment', () => {
+    const validPrdEnv = {
+      APP_NAME: 'my-prod-service',
+      APP_ENV: AppEnvironment.Production,
+      USER_SECRET: 'prod-user-secret',
+      USER_REFRESH_SECRET: 'prod-user-refresh-secret',
+      ADMIN_SECRET: 'prod-admin-secret',
+      ADMIN_REFRESH_SECRET: 'prod-admin-refresh-secret',
+      DATABASE_URL: 'postgresql://app:secret@db.internal:5432/app',
+      REDIS_URL: 'redis://redis.internal:6379',
+      BLIND_INDEX_KEY: 'prod-blind-index-key-value',
+      KMS_PROVIDER: KmsProvider.OpenBao,
+      KMS_OPENBAO_ADDR: 'https://openbao.internal:8200',
+      KMS_OPENBAO_TOKEN: 's.prod-token',
+      KMS_OPENBAO_KEY_NAME: 'my-prod-service-kek',
+    };
+
+    expect(parseEnvironment(validPrdEnv).KMS_PROVIDER).toBe(KmsProvider.OpenBao);
+    // Private cluster DNS over http:// is also allowed
+    expect(
+      parseEnvironment({
+        ...validPrdEnv,
+        KMS_OPENBAO_ADDR: 'http://openbao.security.svc.cluster.local:8200',
+      }).KMS_OPENBAO_ADDR,
+    ).toBe('http://openbao.security.svc.cluster.local:8200');
+
+    for (const key of [
+      'APP_NAME',
+      'USER_SECRET',
+      'USER_REFRESH_SECRET',
+      'ADMIN_SECRET',
+      'ADMIN_REFRESH_SECRET',
+      'DATABASE_URL',
+      'REDIS_URL',
+      'BLIND_INDEX_KEY',
+      'KMS_OPENBAO_KEY_NAME',
+    ] as const) {
+      const missingKey = { ...validPrdEnv };
+      delete missingKey[key];
+      expect(() => parseEnvironment(missingKey)).toThrow(new RegExp(key));
+    }
+
+    expect(() => parseEnvironment({ ...validPrdEnv, KMS_PROVIDER: KmsProvider.Local })).toThrow(
+      /KMS_PROVIDER=local/,
+    );
+
+    expect(() =>
+      parseEnvironment({
+        ...validPrdEnv,
+        KMS_LOCAL_MASTER_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+      }),
+    ).toThrow(/KMS_LOCAL_MASTER_KEY/);
+
+    expect(() => parseEnvironment({ ...validPrdEnv, KMS_LEGACY_PROVIDERS: 'gcp-typo' })).toThrow(
+      /Unknown KMS provider/,
+    );
+
+    expect(() =>
+      parseEnvironment({
+        ...validPrdEnv,
+        KMS_OPENBAO_ADDR: 'http://public-openbao.example.com:8200',
+      }),
+    ).toThrow(/https:\/\//);
+
+    expect(() => parseEnvironment({ ...validPrdEnv, KMS_AZURE_KEY_ID: 'not-a-url' })).toThrow();
   });
 });
